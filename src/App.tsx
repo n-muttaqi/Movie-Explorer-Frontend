@@ -3,6 +3,7 @@ import {
   addFavorite,
   deleteFavorite,
   getFavorites,
+  getRecommendations,
   searchMovies,
   toggleWatched,
 } from "./api/moviesApi";
@@ -21,16 +22,33 @@ const INITIAL_FILTERS: SearchFilters = {
 export default function App() {
   const [filters, setFilters] = useState<SearchFilters>(INITIAL_FILTERS);
   const [movies, setMovies] = useState<MovieSummary[]>([]);
+  const [recommended, setRecommended] = useState<MovieSummary[]>([]);
   const [favorites, setFavorites] = useState<FavoriteMovie[]>([]);
   const [page, setPage] = useState<number>(1);
-  const [tab, setTab] = useState<"browse" | "favorites">("browse");
+  const [tab, setTab] = useState<"browse" | "recommended" | "favorites">("browse");
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadingRecs, setLoadingRecs] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  const loadRecommendations = async () => {
+    setLoadingRecs(true);
+    try {
+      const recs = await getRecommendations();
+      setRecommended(recs);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error loading recommendations"
+      );
+    } finally {
+      setLoadingRecs(false);
+    }
+  };
 
   const loadFavorites = async () => {
     try {
       const list = await getFavorites();
       setFavorites(list);
+      await loadRecommendations();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading favorites");
     }
@@ -109,15 +127,15 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <header className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="w-full flex items-center justify-between">
+        <div className="w-full flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold">Movie Explorer</h1>
             <p className="text-xs text-gray-500">
-              Browse TMDB movies and track watched movies on favorites tab
+              Browse TMDB movies, movie recommendations, and track your favorites movies
             </p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setTab("browse")}
@@ -128,6 +146,20 @@ export default function App() {
               }`}
             >
               Browse Movies ({movies.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("recommended");
+                void loadRecommendations();
+              }}
+              className={`text-sm px-3 py-1.5 rounded border ${
+                tab === "recommended"
+                  ? "bg-gray-900 text-white border-gray-900"
+                  : "bg-white text-gray-700 border-gray-300"
+              }`}
+            >
+              Recommended ({recommended.length})
             </button>
             <button
               type="button"
@@ -151,7 +183,7 @@ export default function App() {
           </div>
         )}
 
-        {tab === "browse" ? (
+        {tab === "browse" && (
           <>
             <SearchBar
               filters={filters}
@@ -193,7 +225,42 @@ export default function App() {
               </>
             )}
           </>
-        ) : (
+        )}
+
+        {tab === "recommended" && (
+          <section>
+            <div className="mb-4">
+              <h2 className="text-base font-semibold">Recommended For You</h2>
+              <p className="text-xs text-gray-500">
+                Generated from the genres and directors of your saved favorites
+              </p>
+            </div>
+
+            {loadingRecs ? (
+              <p className="text-sm text-gray-500 bg-white border border-gray-200 rounded p-4">
+                Loading recommendations...
+              </p>
+            ) : recommended.length === 0 ? (
+              <p className="text-sm text-gray-500 bg-white border border-gray-200 rounded p-4">
+                Save some favorite movies first to get recommendations based on
+                their genres and directors.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                {recommended.map((movie) => (
+                  <MovieCard
+                    key={movie.id}
+                    movie={movie}
+                    isSaved={savedIds.has(movie.id)}
+                    onSaveFavorite={(m) => void handleSaveFavorite(m)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "favorites" && (
           <div className="max-w-3xl">
             <h2 className="text-base font-semibold mb-3">
               Saved Favorites ({favorites.length}) • {watchedCount} Watched

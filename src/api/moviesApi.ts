@@ -32,6 +32,17 @@ export async function searchMovies(
   return data.results ?? data.movies ?? [];
 }
 
+export async function getRecommendations(): Promise<MovieSummary[]> {
+  const res = await fetch("/api/movies/recommendations");
+  if (!res.ok) {
+    throw new Error(`Failed to load recommendations (${res.status})`);
+  }
+
+  const data = (await res.json()) as SearchResponse | MovieSummary[];
+  if (Array.isArray(data)) return data;
+  return data.results ?? data.movies ?? [];
+}
+
 export async function getFavorites(): Promise<FavoriteMovie[]> {
   const res = await fetch("/api/movies/favorites");
   if (!res.ok) {
@@ -75,9 +86,7 @@ export async function toggleWatched(
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        typeof watched === "boolean" ? { watched } : {}
-      ),
+      body: JSON.stringify(typeof watched === "boolean" ? { watched } : {}),
     }
   );
 
